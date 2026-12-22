@@ -1,0 +1,11 @@
+.edge-drop { position: relative; }
+.edge-drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 1; }
+.edge-drop:focus-within { outline: 3px solid var(--blue); }
+.edge-mode small { color: var(--muted); font-size: 12px; font-weight: 500; }
+.cam-results, .cam-guide { margin-top: 24px; scroll-margin-top: 16px; }
+.cam-results figure { margin: 18px 0; }
+.cam-results figcaption { text-align: center; margin-top: 10px; font-size: 14px; }
+.cam-scale { display: inline-block; width: 28%; height: 9px; border-radius: 8px; background: linear-gradient(90deg,#ffdc00,#ff1400); }
+.cam-guide p, .cam-results > p { margin-top: 10px; }
+.cam-guide summary { cursor: pointer; color: var(--blue); margin-top: 16px; }
+.edge-ui .edge-mode { min-width: 0; overflow-wrap: anywhere; }

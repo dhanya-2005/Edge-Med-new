@@ -1,11 +1,18 @@
+.edge-ui p.greeting { color: var(--ink); margin: 0 0 16px; font-size: clamp(21px,2vw,28px); font-weight: 700; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .edge-drop { position: relative; }
 .edge-drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 1; }
 .edge-drop:focus-within { outline: 3px solid var(--blue); }
-.edge-mode small { color: var(--muted); font-size: 12px; font-weight: 500; }
-.cam-results, .cam-guide { margin-top: 24px; scroll-margin-top: 16px; }
-.cam-results figure { margin: 18px 0; }
-.cam-results figcaption { text-align: center; margin-top: 10px; font-size: 14px; }
-.cam-scale { display: inline-block; width: 28%; height: 9px; border-radius: 8px; background: linear-gradient(90deg,#ffdc00,#ff1400); }
-.cam-guide p, .cam-results > p { margin-top: 10px; }
-.cam-guide summary { cursor: pointer; color: var(--blue); margin-top: 16px; }
 .edge-ui .edge-mode { min-width: 0; overflow-wrap: anywhere; }
+.edge-ui .edge-faq button { text-align: left; }
+.edge-ui .edge-empty h2 { justify-content: center; }
+.edge-ui .live-report { grid-template-columns: 1.75fr 1fr; }
+.scan-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px,100%),1fr)); gap: 16px; margin: 20px 0; }
+.scan-pair figure { margin: 0; }
+.scan-pair .edge-film { min-height: 0; height: clamp(230px, 23vw, 355px); }
+.scan-pair figcaption { text-align: center; margin-top: 10px; font-size: 14px; }
+.cam-scale { display: inline-block; width: 27%; height: 9px; margin: 0 4px; border-radius: 8px; background: linear-gradient(90deg,#ffdc00,#ff1400); }
+.scan-explanation { font-size: 14px; }
+@media (max-width: 960px) {
+  .edge-ui .live-report { grid-template-columns: 1fr; }
+  .live-report .edge-score { order: -1; }
+}

@@ -1,206 +1,223 @@
-
+import { maxFileMB, predict, validScan } from "./prediction.js";
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity,
-  Upload,
-  LogOut,
-  Microscope,
-  ScanSearch,
-  Check,
-  ShieldCheck,
-  FileImage,
-  X,
-  Info,
-  ArrowRight,
-  HeartPulse,
+  Activity, ArrowLeft, ArrowRight, ArrowUpRight, ChartColumn, Check, CircleHelp,
+  HeartPulse, House, Info, LoaderCircle, LogOut, Ribbon, Scan, ShieldCheck, UploadCloud, X,
 } from "lucide-react";
-
+import { Device, RibbonArt } from "./Artwork.jsx";
+import { Awareness, Guide } from "./Guide.jsx";
+import Results from "./Results.jsx";
 import "./heatmap.css";
 
-const modalities = [
-  { name: "Mammography", detail: "Breast X-ray imaging", icon: FileImage },
-  { name: "MRI", detail: "Magnetic resonance imaging", icon: ScanSearch },
-  { name: "Ultrasound", detail: "Ultrasound scan", icon: Activity },
-  { name: "Histopathology", detail: "Tissue microscopy", icon: Microscope },
+const menu = [
+  ["home", "Home", House],
+  ["analyse", "Analyse", Scan],
+  ["results", "Results", ChartColumn],
+  ["awareness", "Awareness", Ribbon],
+];
+const methods = [
+  ["Mammography", "Breast X-ray imaging", "blue"],
+  ["MRI", "Magnetic resonance scans", "violet"],
+  ["Ultrasound", "Sound wave images", "cyan"],
+  ["Histopathology", "Microscopic tissue images", "rose"],
 ];
 
+
+function currentPage() {
+  const page = location.hash.slice(1);
+  if (page === "guide") return "awareness";
+  return menu.some(([key]) => key === page) ? page : "home";
+}
+
+function Home({ name, onChoose, onHelp }) {
+  return <>
+    <p className="greeting">Welcome{name ? ", " + name : ""}!</p>
+    <section className="edge-hero">
+      <RibbonArt />
+      <div className="edge-hero-copy">
+        <span className="edge-kicker"><Activity size={19} /> EdgeMed research workspace</span>
+        <h1>Breast image analysis</h1>
+        <p>Explore four imaging methods and review AI predictions for your research samples.</p>
+        <div className="edge-actions">
+          <a className="edge-btn light" href="#analyse"><Scan size={18}/> Start analysis</a>
+          <button className="edge-btn glass" onClick={onHelp}><CircleHelp size={18}/> How it works</button>
+        </div>
+      </div>
+    </section>
+    <section className="edge-home-methods">
+      <h2>Choose an imaging method</h2>
+      <div className="edge-devices">
+        {methods.map(([method, detail, color]) => <a key={method} href="#analyse"
+          className={"edge-device " + color} onClick={() => onChoose(method)}>
+          <div className="edge-scenery"><Device name={method} /></div>
+          <div className="edge-device-text">
+            <div><h3>{method}</h3><p>{detail}</p></div>
+            <span><ArrowUpRight size={17}/></span>
+          </div>
+        </a>)}
+      </div>
+    </section>
+    <a className="edge-learn" href="#awareness">
+      <span className="edge-ribbon-badge"><Ribbon size={28}/></span>
+      <div><h2>Breast cancer awareness</h2><p>Learn which changes to look for and when to seek care.</p></div>
+      <span className="edge-link">Read the guide <ArrowRight size={16}/></span>
+    </a>
+  </>;
+}
+
+function Analyse({ method, setMethod, file, preview, select, busy, message, analyse }) {
+  const [dragging, setDragging] = useState(false);
+  return <>
+    <div className="edge-heading"><div>
+      <h1>Analyse an image</h1>
+      <p>Choose the imaging method and add one de-identified sample.</p>
+    </div></div>
+    <div className="edge-grid">
+      <section className="edge-panel">
+        <h2><span className="edge-step">1</span>Imaging method</h2>
+        <div className="edge-modes">
+          {methods.map(([name,, color]) => <button key={name} disabled={busy}
+            className={"edge-mode " + color} aria-pressed={method === name}
+            onClick={() => setMethod(name)}>
+            <Device name={name} />{name}
+            <i>{method === name && <Check size={14}/>}</i>
+          </button>)}
+        </div>
+        <p className="edge-help"><Info size={17}/> The selected method determines which model processes your image.</p>
+      </section>
+      <section className="edge-panel edge-upload">
+        <h2><span className="edge-step">2</span>Upload image</h2>
+        <label className={`edge-drop${file ? " filled" : ""}${dragging ? " dragging" : ""}`}
+          onDragOver={event => { event.preventDefault(); if (!busy) setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={event => {
+            event.preventDefault();
+            setDragging(false);
+            if (!busy) select(event.dataTransfer.files[0]);
+          }}>
+          <input aria-label="Choose scan" type="file" accept=".png,.jpg,.jpeg,.bmp" disabled={busy}
+            onChange={event => {
+              if (event.target.files.length) select(event.target.files[0]);
+              event.target.value = "";
+            }}/>
+          {file ? <img src={preview} alt="Selected scan"/> : <span className="edge-browse">
+            <span className="edge-symbol"><UploadCloud size={25}/></span>
+            <strong>Drop an image here</strong><span>or <b>browse files</b> on your device</span>
+            <small>PNG, JPEG or BMP · Up to {maxFileMB} MB</small>
+          </span>}
+        </label>
+        {file && <div className="edge-file">
+          <span>{file.name}</span><button className="edge-icon" aria-label="Remove scan"
+            disabled={busy} onClick={() => select(null)}><X size={18}/></button>
+        </div>}
+        <p className="edge-help"><ShieldCheck size={17}/> Use only de-identified research samples. The model server receives the image and any embedded metadata. Never upload patient data.</p>
+        {message && <p role="alert" className="edge-error">{message}</p>}
+        <button className="edge-btn" aria-live="polite" disabled={!file || busy} onClick={analyse}>
+          {busy ? <>Analysing image… <LoaderCircle className="edge-spin" size={17}/></> :
+            <>Analyse image <ArrowRight size={18}/></>}
+        </button>
+      </section>
+    </div>
+  </>;
+}
+
 export default function Workspace({ displayName, onSignOut }) {
-  const [modality, setModality] = useState("Mammography");
-  const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState("");
-  const [message, setMessage] = useState("");
+  const [page, setPage] = useState(currentPage);
+  const [method, setMethod] = useState(methods[0][0]);
+  const [draft, setDraft] = useState(null);
   const [result, setResult] = useState(null);
-
   const [busy, setBusy] = useState(false);
-  const results = useRef(null);
-  useEffect(() => () => {
-    if (preview) URL.revokeObjectURL(preview);
-  }, [preview]);
+  const [message, setMessage] = useState("");
+  const dialog = useRef(null);
+  const main = useRef(null);
+  const pending = useRef(null);
+  const help = () => dialog.current.showModal();
+  const preview = draft?.preview;
+  // The last result owns its own URL so a new upload cannot change the displayed scan.
+  const original = result?.original;
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  useEffect(() => () => { if (original) URL.revokeObjectURL(original); }, [original]);
   useEffect(() => {
-    if (result) results.current?.focus();
-  }, [result]);
+    function navigate() {
+      setPage(currentPage());
+      main.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener("hashchange", navigate);
+    return () => {
+      window.removeEventListener("hashchange", navigate);
+      pending.current?.abort();
+    };
+  }, []);
 
-  const request = useRef(0);
-
-  function resetAnalysis() {
-    request.current += 1;
-    setResult(null);
-    setBusy(false);
+  function choose(name) {
+    if (busy || method === name) return;
+    setMethod(name);
+    setDraft(null);
     setMessage("");
   }
 
-  function handleFile(selected) {
-    if (!selected) return;
-
-    if (!/\.(png|jpe?g|bmp)$/i.test(selected.name) || selected.size > 10 * 1024 * 1024) {
-      setMessage("Choose a JPG, PNG or BMP file up to 10 MB.");
+  function select(file) {
+    setMessage("");
+    setDraft(null);
+    if (!file) return;
+    if (!validScan(file)) {
+      setMessage(`Choose a PNG, JPEG or BMP file up to ${maxFileMB} MB.`);
       return;
     }
-
-    setFile(selected);
-    setPreview(URL.createObjectURL(selected));
-    resetAnalysis();
+    setDraft({ file, preview: URL.createObjectURL(file) });
   }
 
-  async function handleAnalyze() {
-    if (!file) {
-      setMessage("Please upload an image first.");
-      return;
-    }
-
-    const id = ++request.current;
+  async function analyse() {
+    if (!draft || pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
     setBusy(true);
     setMessage("");
-    setResult(null);
-
     try {
-      const formData = new FormData();
-      formData.append("modality", modality.toLowerCase());
-      formData.append("file", file);
-
-      const response = await fetch(
-        "http://127.0.0.1:8000/predict",
-        {
-          method: "POST",
-          body: formData,
-        }
-      );
-
-      const data = await response.json();
-
-      if (id !== request.current) return;
-      if (!response.ok) {
-        throw new Error(
-          data.detail || "Prediction failed. Please try again."
-        );
-      }
-
-      setResult(data);
-
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(150000)]);
+      const data = await predict(draft.file, method, signal);
+      if (controller.signal.aborted) return;
+      setResult({ ...data, modality: method, original: URL.createObjectURL(draft.file) });
+      setDraft(null);
+      if (currentPage() === "analyse") location.hash = "results";
     } catch (error) {
-      if (id !== request.current) return;
-      console.error("EdgeMed prediction error:", error);
-      setMessage(
-        error.message ||
-          "Could not connect to the backend. Check that FastAPI is running."
-      );
+      if (!controller.signal.aborted) {
+        setMessage(error instanceof TypeError || error.name === "TimeoutError" || error instanceof SyntaxError
+          ? "The model server did not respond. Check the connection and try again." : error.message);
+        if (currentPage() === "results") location.hash = "analyse";
+      }
     } finally {
-      if (id === request.current) setBusy(false);
+      pending.current = null;
+      setBusy(false);
     }
   }
 
-  return (
-    <div className="edge-ui">
-      <header className="edge-top">
-        <div className="edge-head edge-wrap">
-          <a className="edge-brand" href="#edge-main">
-            <span><HeartPulse /></span><b>Edge<span>Med</span></b>
-          </a>
-          <nav aria-label="Workspace">
-            <a href="#edge-main">Analysis</a>
-            {result && <a href="#results">Results</a>}
-            <a href="#guide">Breast health</a>
-          </nav>
-          <div className="edge-tools">
-            <button className="edge-logout" title={displayName} onClick={onSignOut}><LogOut size={18} /> Sign out</button>
-          </div>
+  return <div className="edge-ui">
+    <header className="edge-top">
+      <div className="edge-head edge-wrap">
+        <a className="edge-brand" href="#home"><span><HeartPulse /></span><b>Edge<span>Med</span></b></a>
+        <nav aria-label="Workspace">{menu.map(([key, title, Icon]) =>
+          <a key={key} href={"#" + key} aria-current={key === page ? "page" : undefined}>
+            <Icon size={17}/>{title}
+            {key === "results" && (busy || result) && <span className={busy ? "edge-dot loading" : "edge-dot"}/>}
+          </a>)}</nav>
+        <div className="edge-tools">
+          <button className="edge-icon" aria-label="How it works" title="How it works" onClick={help}><CircleHelp size={19}/></button>
+          <button className="edge-logout" onClick={onSignOut}><LogOut size={17}/>Sign out</button>
         </div>
-      </header>
-      <main id="edge-main" className="edge-wrap">
-        <div className="edge-heading">
-          <div>
-            <h1>Breast image analysis</h1>
-            <p>Choose the imaging method and upload one de-identified test image.</p>
-          </div>
-        </div>
-        <div className="edge-grid">
-          <section className="edge-panel">
-            <h2><span className="edge-step">1</span>Select imaging method</h2>
-            <div className="edge-modes">
-              {modalities.map(({ name, detail, icon: Icon }, i) => (
-                <button key={name} className={`edge-mode ${["blue","violet","cyan","rose"][i]}`}
-                  aria-pressed={name === modality} onClick={() => {
-                    if (name !== modality) resetAnalysis();
-                    setModality(name);
-                  }}>
-                  <Icon size={44} color="var(--ink-art)" strokeWidth={1.5} />
-                  {name}<small>{detail}</small>
-                  <i>{name === modality && <Check size={14} />}</i>
-                </button>
-              ))}
-            </div>
-            <p className="edge-help"><Info size={18} />Each method uses its own model. Check that your image matches the selected method.</p>
-          </section>
-          <section className="edge-panel edge-upload">
-            <h2><span className="edge-step">2</span>Upload a scan</h2>
-            <label className={`edge-drop ${preview ? "filled" : ""}`}
-              onDragOver={e => e.preventDefault()}
-              onDrop={e => { e.preventDefault(); handleFile(e.dataTransfer.files[0]); }}>
-              <input aria-label="Choose scan" type="file" accept=".png,.jpg,.jpeg,.bmp"
-                onChange={e => { handleFile(e.target.files[0]); e.target.value = ""; }} />
-              {preview ? <img src={preview} alt="Selected scan" /> :
-                <span className="edge-browse">
-                  <span className="edge-symbol"><Upload /></span>
-                  <b>Drop an image or <strong>browse files</strong></b>
-                  <small>JPG, PNG or BMP · Up to 10 MB</small>
-                </span>}
-            </label>
-            {file && <div className="edge-file"><span>{file.name}</span>
-              <button className="edge-icon" aria-label="Remove scan" onClick={() => {
-                setPreview(""); setFile(null); resetAnalysis();
-              }}><X /></button></div>}
-            {message && <p role="alert" className="edge-error">{message}</p>}
-            <button className="edge-btn" disabled={!file || busy} onClick={handleAnalyze}>
-              {busy ? "Analyzing…" : "Analyze image"} <ArrowRight size={18} />
-            </button>
-          </section>
-        </div>
-        {result && (
-          <section id="results" className="edge-panel cam-results" ref={results} tabIndex={-1}>
-            <h2>{modality} · {result.predicted_class}</h2>
-            <p>Model confidence {(result.confidence * 100).toFixed(2)}%</p>
-            <div className="edge-grid">
-              <figure><div className="edge-film"><img src={preview} alt="Original scan" /></div><figcaption>Original scan</figcaption></figure>
-              {result.heatmap ?
-                <figure>
-                  <div className="edge-film"><img src={`data:image/png;base64,${result.heatmap}`} alt={`Activation map for ${result.predicted_class}`} /></div>
-                  <figcaption>Lower <span className="cam-scale" /> Higher influence</figcaption>
-                </figure> :
-                <p>No distinct activation map is available for this prediction.</p>}
-            </div>
-            {result.heatmap && <p>Warmer colors highlight regions that contributed more to this prediction. The scale is relative to this image. Background or artifacts may also be highlighted.</p>}
-            <div className="edge-warning"><ShieldCheck /><p>Research use only. The prediction and heatmap cannot confirm or rule out disease or identify exact tumor boundaries.</p></div>
-          </section>
-        )}
-        <section id="guide" className="edge-panel cam-guide">
-          <h2>Breast health</h2>
-          <p>Speak with a healthcare professional about new lumps, skin changes or nipple discharge, even if a model predicts a healthy scan.</p>
-          <details><summary>How does the analysis work?</summary>
-            <p>The selected model scores three classes. A class activation map uses the winning class’s weights to highlight positive contributions from the last spatial features. Confidence describes the model’s score and cannot estimate your personal cancer risk.</p>
-          </details>
-        </section>
-      </main>
-      <footer className="edge-foot edge-wrap"><span><ShieldCheck />EdgeMed · Research prototype</span></footer>
-    </div>
-  );
+      </div>
+    </header>
+    <main id="edge-main" tabIndex={-1} className="edge-wrap" ref={main}>
+      {page !== "home" && <a className="edge-link edge-back" href="#home"><ArrowLeft size={16}/>Home</a>}
+      {page === "home" && <Home name={displayName} onChoose={choose} onHelp={help}/>}
+      {page === "analyse" && <Analyse method={method} setMethod={choose} file={draft?.file} preview={preview}
+        select={select} busy={busy} message={message} analyse={analyse}/>}
+      {page === "results" && <Results result={busy ? null : result} busy={busy}/>}
+      {page === "awareness" && <Awareness/>}
+    </main>
+    <footer className="edge-foot edge-wrap"><span><HeartPulse size={16}/> EdgeMed · Breast imaging research</span>
+      <span>Academic prototype · For research use only</span></footer>
+    <Guide dialog={dialog}/>
+  </div>;
 }

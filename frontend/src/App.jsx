@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Activity,
   Upload,
@@ -30,6 +30,14 @@ export default function App() {
   const [message, setMessage] = useState("");
   const [result, setResult] = useState(null);
 
+  const request = useRef(0);
+
+  function resetAnalysis() {
+    request.current += 1;
+    setResult(null);
+    setMessage("");
+  }
+
   function handleFile(event) {
     const selected = event.target.files?.[0];
     if (!selected) return;
@@ -43,8 +51,7 @@ export default function App() {
 
     setFile(selected);
     setPreview(URL.createObjectURL(selected));
-    setMessage("");
-    setResult(null);
+    resetAnalysis();
   }
 
   async function handleAnalyze() {
@@ -53,6 +60,7 @@ export default function App() {
       return;
     }
 
+    const id = ++request.current;
     setMessage("Analyzing image...");
     setResult(null);
 
@@ -71,6 +79,7 @@ export default function App() {
 
       const data = await response.json();
 
+      if (id !== request.current) return;
       if (!response.ok) {
         throw new Error(
           data.detail || "Prediction failed. Please try again."
@@ -80,6 +89,7 @@ export default function App() {
       setResult(data);
       setMessage("Analysis completed successfully.");
     } catch (error) {
+      if (id !== request.current) return;
       console.error("EdgeMed prediction error:", error);
       setMessage(
         error.message ||
@@ -225,8 +235,7 @@ export default function App() {
                       if (preview) URL.revokeObjectURL(preview);
                       setFile(null);
                       setPreview("");
-                      setResult(null);
-                      setMessage("");
+                      resetAnalysis();
                     }}
                   >
                     Remove
@@ -258,7 +267,10 @@ export default function App() {
                     className={`modality-card ${
                       modality === name ? "selected" : ""
                     }`}
-                    onClick={() => setModality(name)}
+                    onClick={() => {
+                      if (name !== modality) resetAnalysis();
+                      setModality(name);
+                    }}
                   >
                     <span className="modality-icon">
                       <Icon size={22} />
@@ -362,20 +374,36 @@ export default function App() {
             </div>
           </div>
 
-          {result?.heatmap && (
-            <div className="chart-panel">
+          {result && (
+            <div className="chart-panel evidence">
               <div className="chart-title">
-                <div>
-                  <h3>Model attention (Grad-CAM)</h3>
-                  <p>Regions highlighted by the model explanation</p>
-                </div>
+                <h3>What influenced the {result.predicted_class} prediction?</h3>
               </div>
-
-              <img
-                src={`data:image/png;base64,${result.heatmap}`}
-                alt="Grad-CAM heatmap"
-                style={{ width: "100%", borderRadius: 12 }}
-              />
+              {result.heatmap ? (
+                <>
+                  <div className="scan-comparison">
+                    <figure>
+                      <img src={preview} alt="Original uploaded scan" />
+                      <figcaption>Original scan</figcaption>
+                    </figure>
+                    <figure>
+                      <img
+                        src={`data:image/png;base64,${result.heatmap}`}
+                        alt={`Class activation map for ${result.predicted_class}`}
+                      />
+                      <figcaption>Lower <span aria-hidden="true" /> Higher influence</figcaption>
+                    </figure>
+                  </div>
+                  <p>
+                    Warmer colors show regions that contributed more strongly to this
+                    prediction. The scale is relative to this scan. Highlights can include
+                    artifacts or background and cannot confirm a diagnosis, outline a
+                    tumor, or rule out disease.
+                  </p>
+                </>
+              ) : (
+                <p>No distinct heatmap is available for this prediction.</p>
+              )}
             </div>
           )}
         </section>

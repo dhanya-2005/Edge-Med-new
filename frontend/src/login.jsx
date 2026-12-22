@@ -1,3 +1,4 @@
+import { localDemo } from "./mode.js";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./login.css";
@@ -25,7 +26,25 @@ function rememberEmail(email) {
   }
 }
 
-// Local demo only. A real deployment needs server-side access checks.
+// The hosted site checks team admission on the server before it will accept a scan.
+async function authorise(data) {
+  try {
+    const response = await fetch("/api/session", {
+      method: "POST", redirect: "error", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data), signal: AbortSignal.timeout(20000),
+    });
+    if (response.status === 401) {
+      if (data.action === "register") return "Check the team password with the demo owner.";
+      if (data.ticket) return "Your invitation has changed. Use the current team login.";
+      return BAD_LOGIN;
+    }
+    if (response.ok) return await response.json();
+  } catch {
+    // Display a single safe message for connection failures.
+  }
+  return "Sign-in is unavailable. Ask the team to check the deployment.";
+}
+
 // Keep each encrypted profile in this browser, separate from Remember email.
 const encode = (text) => new TextEncoder().encode(text);
 
@@ -63,10 +82,12 @@ async function profileKey(password, salt) {
   );
 }
 
-async function accessAccount(email, password, profile) {
+async function accessAccount(email, password, profile, invitation) {
   if (email === DEMO_EMAIL) {
     if (profile) return DUPLICATE;
-    return password === "demo123" ? { name: "Demo User" } : BAD_LOGIN;
+    if (localDemo) return password === "demo123" ? { name: "Demo User" } : BAD_LOGIN;
+    const result = await authorise({ email, password });
+    return result?.ok ? { name: "Demo User" } : result;
   }
   if (!window.crypto?.subtle || !window.indexedDB) {
     return "Open EdgeMed on localhost or HTTPS and allow site storage to use local accounts.";
@@ -77,6 +98,11 @@ async function accessAccount(email, password, profile) {
 
   if (profile) {
     if (existing) return DUPLICATE;
+    if (!localDemo) {
+      const access = await authorise({ action: "register", email: DEMO_EMAIL, password: invitation });
+      if (!access.ticket) return typeof access === "string" ? access : "Could not register this browser.";
+      profile = { ...profile, ticket: access.ticket };
+    }
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const key = await profileKey(password, salt);
@@ -95,7 +121,12 @@ async function accessAccount(email, password, profile) {
     const bytes = await crypto.subtle.decrypt(
       { name: "AES-GCM", iv: existing.iv, additionalData: id }, key, existing.sealed
     );
-    const { name } = JSON.parse(new TextDecoder().decode(bytes));
+    const { name, ticket } = JSON.parse(new TextDecoder().decode(bytes));
+    if (!localDemo) {
+      if (!ticket) return "This profile predates team access. Sign in with the team login.";
+      const result = await authorise({ ticket });
+      if (!result.ok) return typeof result === "string" ? result : BAD_LOGIN;
+    }
     return { name: typeof name === "string" ? name.trim() : "" };
   } catch {
     return BAD_LOGIN;
@@ -247,7 +278,7 @@ function ProjectOverview({ dialog }) {
         <div className="em-explanation">
           <h3>How it works</h3>
           <p>
-            We built four models with MONAI and PyTorch for local image analysis.
+            We built four models with MONAI and PyTorch for image analysis.
             Choose an image type and upload a sample to run the matching model.
           </p>
           <p>
@@ -283,6 +314,7 @@ export default function Login({ onLogin }) {
   const [email, setEmail] = useState(readEmail);
   const [remember, setRemember] = useState(Boolean(email));
   const [password, setPassword] = useState("");
+  const [invitation, setInvitation] = useState("");
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
@@ -294,6 +326,7 @@ export default function Login({ onLogin }) {
   function switchPage(nextSignup, registeredEmail = "") {
     setSignup(nextSignup);
     setProfile(EMPTY_PROFILE);
+    setInvitation("");
     setPassword("");
     setVisible(false);
     setSuccess(Boolean(registeredEmail));
@@ -337,7 +370,7 @@ export default function Login({ onLogin }) {
       const details = signup ? {
         name: profile.name.trim(), phone: profile.phone.trim(), age: Number(profile.age),
       } : null;
-      const account = await accessAccount(address, password, details);
+      const account = await accessAccount(address, password, details, invitation);
       if (typeof account === "string") {
         setError(account);
         return;
@@ -423,6 +456,12 @@ export default function Login({ onLogin }) {
             </button>
           </Field>
 
+          {signup && !localDemo && (
+            <Field label="Team password for sign-up" icon="password" name="invitation" type="password"
+              autoComplete="off" placeholder="Ask your demo organiser" disabled={busy}
+              value={invitation} onChange={(event) => setInvitation(event.target.value)} />
+          )}
+
           {!signup && (
             <div className="em-options">
               <label>
@@ -482,7 +521,7 @@ export default function Login({ onLogin }) {
       <dialog className="em-dialog" ref={overview} aria-labelledby="em-about-title">
         <h2 id="em-about-title">About EdgeMed</h2>
         <p>EdgeMed is a research project that uses MONAI and PyTorch to classify breast images.</p>
-        <p>This demo stores accounts on this browser only. Use sample details and a unique demo password. For research use only.</p>
+        <p>Personal profiles stay in this browser. Use sample details and a unique demo password. For research use only.</p>
         <button type="button" className="em-action em-primary" onClick={() => overview.current.close()}>
           Back to sign in
         </button>

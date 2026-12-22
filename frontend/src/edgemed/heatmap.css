@@ -16,3 +16,5 @@
   .edge-ui .live-report { grid-template-columns: 1fr; }
   .live-report .edge-score { order: -1; }
 }
+
+.logout-error { margin: 0; padding: 12px; color:#862432; background:#ffdce2; font: 16px/1.4 sans-serif; text-align:center; }

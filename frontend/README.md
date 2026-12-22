@@ -40,10 +40,69 @@ The browser posts fields `modality` and `file` to `/predict` on the same origin.
 Vite forwards that route to FastAPI on `http://127.0.0.1:8000` for development and
 local build previews. No Cloudflare URL or gateway code belongs in the client.
 
-A static upload alone cannot run inference. A production host needs a protected
-server route for `POST /predict`. Vite's local proxy does not ship with the build.
+## Deploy the team demo on Vercel
+
+Use the existing project and set its root to `frontend` when importing this
+repository. When using the CLI, link and deploy from inside `frontend` with
+the project root set to the current directory. Use Node.js 24 and the Vite
+preset. The built site relies on the two Node.js functions under `api/`.
+Uploading the static output alone omits both functions.
+
+### Model laptop
+
+1. Check all four models at the status link above. Leave FastAPI on loopback.
+2. In another PowerShell terminal starting at the repository root, run
+   `Set-Location backend` and then
+   `.\.venv\Scripts\python.exe tools\edgemed_gateway.py` (Python 3.11+).
+   Enter the exact production HTTPS origin from the project's Domains tab,
+   ending in .vercel.app, without a path. Keep the generated code private.
+3. In a third terminal run `cloudflared tunnel --url http://127.0.0.1:8001`.
+   Only expose the protected gateway. Leave all three processes running and
+   the model laptop awake for predictions. Restart the gateway and tunnel if
+   their details were previously shared or recorded.
+
+### Production environment
+
+In the Vercel project's Settings → Environment Variables, add the following
+for Production only. Mark them sensitive. Keep them out of Git and chat.
+Never prefix these keys with VITE_.
+
+| Key | Value |
+| --- | --- |
+| EDGEMED_TUNNEL_URL | Current HTTPS origin ending in .trycloudflare.com |
+| EDGEMED_SESSION_CODE | Current gateway code from the model laptop |
+| EDGEMED_DEMO_PASSWORD | Unique random team password from a password manager, 16–256 characters, different from the gateway code |
+
+Deploy after saving. To update a previously manual project from PowerShell,
+run these commands **inside frontend** and link to your existing project.
+Decline downloading environment variables. Verify the project name before
+the last command, which updates production.
+
+```powershell
+npx.cmd vercel@latest login
+npx.cmd vercel@latest link
+npx.cmd vercel@latest --prod
+```
+
+Sign in on the production domain with `demo@edgemed.com` and the new team
+password. The public local password only works in local mode. Invited users
+can sign up with the team password and create a browser-local profile.
+Profiles created before this change require the team login or a new profile.
+Production sessions expire after eight hours. Changing the team password
+invalidates old profile invitations.
+
+Use a de-identified test image up to 4 MB for the hosted demo. Vercel and
+Cloudflare handle the upload in transit. The frontend calls the same-origin
+`/api/predict` function. It authenticates the session, forwards the scan to the
+gateway and returns the model's result. Keep patient information out of this
+prototype. The example result alone does not verify the backend connection.
+
+A Quick Tunnel restart changes the URL. Restarting the gateway rotates the
+code. Update the affected variables and redeploy after either change. Stop
+the old gateway to invalidate the previous credentials.
 
 ## Checks
 
-From this folder, run `node --test`, `npm.cmd run lint`, and `npm.cmd run build`.
-Use `npm.cmd run preview` to check the built UI with the local backend.
+Run `npm.cmd test` to build and test production, then `npm.cmd run lint`.
+`npm.cmd run preview` builds the local demo in a separate folder and uses
+the same FastAPI proxy as the development server.

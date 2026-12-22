@@ -99,18 +99,36 @@ test("no relay on invalid settings, no leaking errors or unexpected model fields
     assert.equal((await scan(key)).status,503)
     assert.equal(call.mock.callCount(),0)
   } finally {process.env.EDGEMED_TUNNEL_URL=tunnel}
-  for(const status of [401,429,502]){
+  for(const [status,reason] of [[401,"gateway_code"],[403,"gateway_denied"],[429,null],
+    [502,"gateway_offline"],[503,"model_unavailable"],[530,"gateway_address"],[524,"timeout"]]){
     call.mock.mockImplementation(async()=>new Response(tunnel+code,{status}))
     const reply=await scan(key)
     assert.equal(reply.status,status===429?429:502)
-    assert.deepEqual(await reply.json(),{})
+    assert.deepEqual(await reply.json(),reason ? {reason} : {})
   }
   call.mock.mockImplementation(async()=>Response.json({modality:"ultrasound",predicted_class:"Healthy",confidence:0.55}))
   assert.equal((await scan(key,"mri")).status,502)
   call.mock.mockImplementation(async()=>Response.json({modality:"mri",predicted_class:code,confidence:0.55,heatmap:tunnel}))
   assert.equal((await scan(key)).status,502)
   call.mock.mockImplementation(async()=>{throw Error(tunnel+code)})
-  assert.deepEqual(await (await scan(key)).json(),{})
+  assert.deepEqual(await (await scan(key)).json(),{reason:"connection"})
+  call.mock.mockImplementation(async()=>new Response("<html>"+code+"</html>"))
+  assert.deepEqual(await (await scan(key)).json(),{reason:"invalid_result"})
+})
+
+test("only a DNS failure is retried, with no private diagnostics exposed",async t=>{
+  const key=await cookie()
+  const dnsError=new TypeError(tunnel,{cause:{code:"ENOTFOUND"}})
+  const call=t.mock.method(globalThis,"fetch",async()=>{throw dnsError})
+  assert.deepEqual(await (await scan(key)).json(),{reason:"gateway_dns"})
+  assert.equal(call.mock.callCount(),2)
+  call.mock.mockImplementationOnce(async()=>{throw dnsError})
+  call.mock.mockImplementation(async()=>Response.json({modality:"mri",predicted_class:"Healthy",confidence:0.8}))
+  assert.equal((await scan(key)).status,200)
+  assert.equal(call.mock.callCount(),4)
+  call.mock.mockImplementation(async()=>{throw new DOMException(tunnel,"TimeoutError")})
+  assert.deepEqual(await (await scan(key)).json(),{reason:"timeout"})
+  assert.equal(call.mock.callCount(),5)
 })
 
 test("production scripts contain no backend settings or local password",()=>{

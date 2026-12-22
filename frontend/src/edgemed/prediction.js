@@ -2,6 +2,19 @@ import { localDemo } from "../mode.js";
 
 export const maxFileMB = localDemo ? 10 : 4;
 
+const errors = new Map([
+  ["gateway_code", "The gateway rejected the session code. Ask the site owner to update it in Vercel and redeploy."],
+  ["gateway_denied", "The gateway blocked this site. Check the website address in the gateway terminal and the tunnel access settings."],
+  ["gateway_address", "The tunnel address is unavailable. Check the running tunnel against the address saved in Vercel."],
+  ["gateway_dns", "The tunnel address could not be found. Check the address saved in Vercel and retry shortly."],
+  ["gateway_offline", "The tunnel cannot reach the gateway. Check that the gateway is running on port 8001."],
+  ["model_unavailable", "The model service is unavailable. Check the model status on the backend laptop."],
+  ["model_error", "The model could not finish this analysis. Check the backend terminal for errors."],
+  ["timeout", "The model server took too long to respond. Wait a minute and try again."],
+  ["connection", "The connection to the gateway failed. Check that the tunnel is running and retry."],
+  ["invalid_result", "The server returned an unexpected prediction. Check the backend version."],
+]);
+
 export function validScan(file) {
   return /\.(png|jpe?g|bmp)$/i.test(file.name) && file.size > 0 &&
     file.size <= maxFileMB * 1024 * 1024;
@@ -25,7 +38,10 @@ export async function predict(file, method, signal) {
   if ([400, 415, 422].includes(response.status)) {
     throw new Error("This image could not be read. Choose a valid PNG, JPEG or BMP file.");
   }
-  if (!response.ok) throw new Error("Analysis is unavailable. Check that the backend and selected model are running.");
+  if (!response.ok) {
+    const failure = await response.json().catch(() => null);
+    throw new Error(errors.get(failure?.reason) || "Analysis is unavailable. Check that the backend and selected model are running.");
+  }
 
   const data = await response.json();
   const { predicted_class, confidence, heatmap } = data ?? {};

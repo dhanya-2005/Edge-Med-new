@@ -101,6 +101,29 @@ A Quick Tunnel restart changes the URL. Restarting the gateway rotates the
 code. Update the affected variables and redeploy after either change. Stop
 the old gateway to invalidate the previous credentials.
 
+## Check the connection
+
+A POST to the gateway's `/predict` with the correct website Origin and no
+authorization should return 401. That confirms reachability only. An accepted
+prediction will also appear as a POST in the FastAPI terminal on port 8000.
+
+For an optional check during a production deployment, set the build command
+for that deployment to
+`npm run build && node scripts/check-gateway.js https://edgemed.vercel.app`.
+Use your own production origin if it differs. This sends a synthetic colour
+pattern through the configured gateway to Histopathology. It logs only a
+status such as `ok_with_heatmap`, `gateway_dns` or `gateway_code`. A failed
+check leaves the site available. Normal builds do not send a test image.
+
+- For `gateway_dns` or `gateway_address`, compare the current Quick Tunnel
+  address with the Production setting and redeploy if it changed.
+- For `gateway_code`, save the code from the running gateway in Production,
+  redeploy and sign in again.
+- For `gateway_denied`, check the exact website origin supplied when starting
+  the gateway and any Cloudflare access restrictions.
+- For `gateway_offline`, keep the gateway running on 8001 and check that
+  cloudflared forwards to that port.
+
 ## Checks
 
 Run `npm.cmd test` to build and test production, then `npm.cmd run lint`.

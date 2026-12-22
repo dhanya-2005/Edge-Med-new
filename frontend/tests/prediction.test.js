@@ -51,3 +51,13 @@ test("an unavailable model produces a user-facing message without raw backend de
   t.mock.method(globalThis, "fetch", async () => new Response("internal details", { status: 503 }));
   await assert.rejects(predict(scan, "MRI"), /Analysis is unavailable/);
 });
+
+test("an upstream failure only displays a known, actionable message", async (t) => {
+  const request = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ reason: "gateway_code", detail: "secret" }, { status: 502 }));
+  await assert.rejects(predict(scan, "MRI"), /gateway rejected the session code/);
+  request.mock.mockImplementation(async () => Response.json({ reason: "gateway_dns" }, { status: 502 }));
+  await assert.rejects(predict(scan, "MRI"), /tunnel address could not be found/);
+  request.mock.mockImplementation(async () => Response.json({ reason: "secret" }, { status: 502 }));
+  await assert.rejects(predict(scan, "MRI"), /Analysis is unavailable/);
+});

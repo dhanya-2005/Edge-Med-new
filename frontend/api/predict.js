@@ -1,7 +1,7 @@
 import { authenticated, reply, settings, siteOrigin } from '../server/access.js'
+import { forwardPrediction } from '../server/gateway.js'
 
 const modalities = ['mammography', 'mri', 'ultrasound', 'histopathology']
-const classes = ['Healthy', 'Normal', 'Benign', 'Malignant']
 const maxFile = 4 * 1024 * 1024
 
 // Use a fixed filename and MIME type. Never pass through user headers or extra form fields.
@@ -37,27 +37,6 @@ export default {
     const body = await upload(request).catch(() => reply(400))
     if (body instanceof Response) return body
 
-    try {
-      const result = await fetch(config.url + '/predict', {
-        method: 'POST',
-        redirect: 'error',
-        headers: { Origin: origin, Authorization: 'Bearer ' + config.code },
-        body,
-        signal: AbortSignal.timeout(125000),
-      })
-      if (!result.ok) {
-        return reply([400, 413, 415, 422, 429].includes(result.status) ? result.status : 502)
-      }
-      // Never forward an upstream error page, redirect, metadata or raw headers.
-      const { modality, predicted_class, confidence, heatmap = null } = await result.json()
-      if (modality !== body.get('modality') || !classes.includes(predicted_class) || !Number.isFinite(confidence) ||
-          confidence < 0 || confidence > 1) return reply(502)
-      if (heatmap !== null && (typeof heatmap !== 'string' ||
-          heatmap.length > 4 * 1024 * 1024 || !heatmap.startsWith('iVBORw0KGgo') ||
-          /[^A-Za-z0-9+/=]/.test(heatmap))) return reply(502)
-      return reply(200, { modality, predicted_class, confidence, heatmap })
-    } catch {
-      return reply(502)
-    }
+    return forwardPrediction(config, origin, body)
   },
 }

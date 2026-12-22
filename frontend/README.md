@@ -56,6 +56,8 @@ Uploading the static output alone omits both functions.
    `.\.venv\Scripts\python.exe tools\edgemed_gateway.py` (Python 3.11+).
    Enter the exact production HTTPS origin from the project's Domains tab,
    ending in .vercel.app, without a path. Keep the generated code private.
+   The launcher prints a new code only once the local gateway is verified.
+   If port 8001 is occupied, check for an existing gateway before continuing.
 3. In a third terminal run `cloudflared tunnel --url http://127.0.0.1:8001`.
    Only expose the protected gateway. Leave all three processes running and
    the model laptop awake for predictions. Restart the gateway and tunnel if
@@ -97,9 +99,22 @@ Cloudflare handle the upload in transit. The frontend calls the same-origin
 gateway and returns the model's result. Keep patient information out of this
 prototype. The example result alone does not verify the backend connection.
 
-A Quick Tunnel restart changes the URL. Restarting the gateway rotates the
-code. Update the affected variables and redeploy after either change. Stop
-the old gateway to invalidate the previous credentials.
+A Quick Tunnel restart changes the URL. By default, restarting the gateway
+also generates a fresh code. Update any changed settings and redeploy.
+
+If you still have a private copy of the exact generated code saved in
+Production, you can restart only the gateway with that code. Keep the
+backend and the tunnel open. Stop the old gateway with Ctrl+C. From
+`backend`, run the following and enter the saved code at the hidden prompt.
+
+```powershell
+.\.venv\Scripts\python.exe tools\edgemed_gateway.py --origin https://edgemed.vercel.app --reuse-code
+```
+
+Use your actual Vercel origin. Reuse only a generated code that has remained
+private. Never put the code in a shell command or a source file.
+The startup check confirms local authentication. Verify the Vercel connection
+by running an analysis with a de-identified test image.
 
 ## Check the connection
 

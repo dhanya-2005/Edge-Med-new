@@ -55,6 +55,34 @@ test("invalid credentials, origin, expired or forged sessions never reach the ga
   assert.equal(call.mock.callCount(),0)
 })
 
+test("a deployment using SESSION_KEY authenticates and forwards the same gateway code",async t=>{
+  const alternate = randomBytes(20).toString("hex")
+  const previous = process.env.EDGEMED_SESSION_KEY
+  const send = t.mock.method(globalThis,"fetch",async (url,options)=>{
+    assert.equal(url,tunnel+"/predict")
+    assert.equal(options.headers.Authorization,"Bearer "+alternate)
+    return Response.json({modality:"histopathology",predicted_class:"Healthy",confidence:0.8})
+  })
+  try {
+    delete process.env.EDGEMED_SESSION_CODE
+    delete process.env.EDGEMED_SESSION_KEY
+    assert.equal((await login()).status,503)
+    process.env.EDGEMED_SESSION_KEY = "short"
+    assert.equal((await login()).status,503)
+    process.env.EDGEMED_SESSION_KEY = alternate
+    assert.equal((await login({...admin,password:"wrong"})).status,401)
+    const ticket = await cookie()
+    assert.equal((await scan(ticket,"histopathology")).status,200)
+    process.env.EDGEMED_SESSION_CODE = code
+    assert.equal((await scan(ticket,"histopathology")).status,401)
+    assert.equal(send.mock.callCount(),1)
+  } finally {
+    process.env.EDGEMED_SESSION_CODE = code
+    if (previous === undefined) delete process.env.EDGEMED_SESSION_KEY
+    else process.env.EDGEMED_SESSION_KEY = previous
+  }
+})
+
 test("team registration works, logout clears the cookie",async()=>{
   const reply=await login({...admin,action:"register"})
   const {ticket}=await reply.json()

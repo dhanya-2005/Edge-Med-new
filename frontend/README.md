@@ -75,6 +75,10 @@ Never prefix these keys with VITE_.
 | EDGEMED_SESSION_CODE | Current gateway code from the model laptop |
 | EDGEMED_DEMO_PASSWORD | Unique random team password from a password manager, 16–256 characters, different from the gateway code |
 
+If the project already stores the gateway code as `EDGEMED_SESSION_KEY`,
+update that existing variable. Sign-in and analysis both use it when
+`EDGEMED_SESSION_CODE` is absent. Keep only one of these names configured.
+
 Deploy after saving. To update a previously manual project from PowerShell,
 run these commands **inside frontend** and link to your existing project.
 Decline downloading environment variables. Verify the project name before

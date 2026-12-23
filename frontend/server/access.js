@@ -22,7 +22,9 @@ export function siteOrigin(request) {
 
 export function settings() {
   const url = (process.env.EDGEMED_TUNNEL_URL || '').trim().replace(/\/$/, '')
-  const code = (process.env.EDGEMED_SESSION_CODE || '').trim()
+  // Vercel cannot rename an existing sensitive variable. Use one secret for
+  // both cookie signatures and the gateway, with the documented name first.
+  const code = (process.env.EDGEMED_SESSION_CODE ?? process.env.EDGEMED_SESSION_KEY ?? '').trim()
   const password = process.env.EDGEMED_DEMO_PASSWORD || ''
   if (!/^https:\/\/[a-z0-9-]{1,63}\.trycloudflare\.com$/.test(url) ||
       !/^[A-Za-z0-9_-]{20,128}$/.test(code) || password.trim().length < 16 ||
